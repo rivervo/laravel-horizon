@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use laravel::config::queue::FailedJobs;
 use laravel::queue::{Queueable, job};
 use laravel::testing::prelude::*;
+use laravel_horizon::events::LongWaitDetected;
 use laravel_horizon::repositories::jobs::JobRepository;
 use laravel_horizon::repositories::metrics::MetricsRepository;
 use laravel_horizon::supervisor::{MasterSupervisor, Spawner, WorkerHandle};
@@ -524,6 +525,52 @@ async fn the_master_supervisor_records_itself_and_its_supervisors(app: Applicati
 
     master.terminate(true).await?;
     assert_eq!(api(&app, "masters").await, json!([]));
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn long_waits_dispatch_long_wait_detected_once_a_minute(_app: Application) -> laravel::Result<()> {
+    if redis_url().is_none() {
+        return Ok(());
+    }
+    let events = laravel::event::fake().only::<LongWaitDetected>();
+    let (slow, unwatched, usual) = (unique("slow"), unique("unwatched"), unique("usual"));
+    let metrics = MetricsRepository::current()?;
+    for queue in [&slow, &unwatched, &usual] {
+        metrics.increment_queue(queue, 5000.0).await?;
+        for invoice_id in 0..3 {
+            SendInvoice { invoice_id }.dispatch().on_queue(queue).await?;
+        }
+    }
+    let mut config = HorizonConfig::default();
+    config.waits.insert(format!("redis:{slow}"), 10);
+    config.waits.insert(format!("redis:{unwatched}"), 0);
+    config.environment(
+        "testing",
+        [slow.as_str(), unwatched.as_str(), usual.as_str()].map(|queue| {
+            (
+                format!("supervisor-{queue}"),
+                SupervisorConfig::new().queue([queue]).max_processes(1),
+            )
+        }),
+    );
+
+    let mut master = MasterSupervisor::new("testing", fake_spawner());
+    master.deploy(&config)?;
+    master.loop_once(&config).await?;
+    events.assert_dispatched_times::<LongWaitDetected>(1);
+    events.assert_dispatched_where::<LongWaitDetected>(|event| {
+        event.connection == "redis" && event.queue == slow && event.seconds == 15
+    });
+
+    master.loop_once(&config).await?;
+    let mut other = MasterSupervisor::new("testing", fake_spawner());
+    other.deploy(&config)?;
+    other.loop_once(&config).await?;
+    events.assert_dispatched_times::<LongWaitDetected>(1);
+
+    master.terminate(true).await?;
+    other.terminate(true).await?;
     Ok(())
 }
 

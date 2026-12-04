@@ -4,6 +4,8 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+- `waits` is checked: once a minute, the master supervisor dispatches the new `laravel_horizon::events::LongWaitDetected` event (`connection`, `queue`, `seconds`) for each queue whose wait is over its threshold, 60 seconds by default and never when it's 0, as PHP's `MonitorWaitTimes`. A Redis lock (`monitor:time-to-clear`, 60 seconds) lets one machine check at a time. The mail, Slack and SMS notifications aren't ported yet; listen for the event instead.
+
 ## 0.1.3 — 2026-12-02
 
 - The dashboard works under a Content Security Policy with nonces: when the request has a CSP nonce (`laravel::view::csp_nonce()`, which laravel-csp sets), its `<style>` and `<script>` tags carry `nonce="..."`, as PHP's `$nonceAttribute`, and so does the Bunny Fonts stylesheet `<link>`, as Laravel's Vite helper does for stylesheets. Without a nonce, the page is unchanged.

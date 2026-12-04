@@ -3,6 +3,7 @@
 
 mod commands;
 mod config;
+pub mod events;
 mod http;
 mod listeners;
 mod options;

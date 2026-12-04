@@ -14,13 +14,15 @@ use std::time::{Duration, Instant};
 use indexmap::IndexMap;
 
 use crate::config::{AutoScalingStrategy, HorizonConfig};
+use crate::events::LongWaitDetected;
 use crate::options::{ProvisioningPlan, SupervisorOptions};
 use crate::repositories::jobs::JobRepository;
 use crate::repositories::metrics::MetricsRepository;
 use crate::repositories::supervisors::{
     MasterRecord, MasterSupervisorRepository, SupervisorRecord, SupervisorRepository,
 };
-use crate::repositories::workload::ready_now;
+use crate::repositories::workload::{WaitTimeCalculator, ready_now};
+use crate::store::Store;
 
 /// A running worker process, as the pool manages it.
 pub trait WorkerHandle: Send + Sync {
@@ -664,6 +666,7 @@ pub struct MasterSupervisor {
     pub working: bool,
     spawner: Spawner,
     last_trimmed: Option<Instant>,
+    last_monitored: Option<Instant>,
 }
 
 impl std::fmt::Debug for MasterSupervisor {
@@ -688,6 +691,7 @@ impl MasterSupervisor {
             working: true,
             spawner,
             last_trimmed: None,
+            last_monitored: None,
         }
     }
 
@@ -795,7 +799,8 @@ impl MasterSupervisor {
     }
 
     /// `MasterSupervisorLooped`: `TrimRecentJobs`, `TrimFailedJobs`, `TrimMonitoredJobs` (each
-    /// once a minute), `ExpireSupervisors` and `MonitorMasterSupervisorMemory`.
+    /// once a minute), `ExpireSupervisors` and `MonitorMasterSupervisorMemory`, with
+    /// `SupervisorLooped`'s `MonitorWaitTimes`.
     async fn looped(&mut self, config: &HorizonConfig) -> laravel::Result<Option<u8>> {
         if self
             .last_trimmed
@@ -809,6 +814,9 @@ impl MasterSupervisor {
         }
         MasterSupervisorRepository::current()?.flush_expired().await?;
         SupervisorRepository::current()?.flush_expired().await?;
+        if let Err(error) = self.monitor_wait_times(config).await {
+            tracing::error!(error = %error, "Horizon couldn't check the queues' wait times");
+        }
 
         if let Some(memory) = own_memory_usage()
             && memory > config.memory_limit as f64
@@ -821,6 +829,47 @@ impl MasterSupervisor {
             return Ok(Some(12));
         }
         Ok(None)
+    }
+
+    /// `MonitorWaitTimes`: at most once a minute, and only while this machine holds the lock,
+    /// dispatches [`LongWaitDetected`] for each queue whose wait is over its `waits` threshold, 60
+    /// seconds when the queue has none. A threshold of 0 turns the check off for the queue. PHP
+    /// runs it on each supervisor's loop; here the supervisors are part of the master, so the
+    /// master runs it once for all of them.
+    async fn monitor_wait_times(&mut self, config: &HorizonConfig) -> laravel::Result<()> {
+        if self.supervisors.is_empty()
+            || self
+                .last_monitored
+                .is_some_and(|at| at.elapsed() < Duration::from_secs(60))
+        {
+            return Ok(());
+        }
+        let acquired: Option<String> = Store::current()?
+            .command("SET", "monitor:time-to-clear")
+            .arg(1)
+            .arg("EX")
+            .arg(60)
+            .arg("NX")
+            .await?;
+        if acquired.is_none() {
+            return Ok(());
+        }
+        self.last_monitored = Some(Instant::now());
+
+        for (name, wait) in WaitTimeCalculator::current()?.calculate(None).await? {
+            let threshold = config.waits.get(&name).copied().unwrap_or(60);
+            if threshold == 0 || wait <= threshold as f64 {
+                continue;
+            }
+            let (connection, queue) = name.split_once(':').unwrap_or(("", name.as_str()));
+            laravel::event::dispatch(LongWaitDetected {
+                connection: connection.to_owned(),
+                queue: queue.to_owned(),
+                seconds: wait as u64,
+            })
+            .await?;
+        }
+        Ok(())
     }
 
     /// Asks every worker to exit, forgets the master, and waits for the workers for up to the

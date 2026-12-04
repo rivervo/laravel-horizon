@@ -174,6 +174,25 @@ Monitor a tag from the dashboard's Monitoring screen to keep its jobs for `trim.
 
 Every job that completes adds its runtime to its job's and its queue's throughput and average runtime. `horizon:snapshot` stores them, with each queue's wait time, keeps the last `trim_snapshots` of each, and starts the counts again. The dashboard's jobs per minute, maximum runtime and throughput, wait times and the metrics graphs read them.
 
+## Long waits
+
+Once a minute, the master supervisor works out how long each queue its supervisors work takes to clear, as the dashboard's wait times do, and dispatches `laravel_horizon::events::LongWaitDetected` for each queue whose wait is over its `waits` threshold. A queue without a threshold has 60 seconds, and a threshold of `0` turns the check off for that queue. As in PHP, a Redis lock lets only one machine check each minute. Listen for the event to be told about it:
+
+```rust,ignore
+use laravel::event::Event;
+use laravel_horizon::events::LongWaitDetected;
+
+Application::configure()
+    .with_events(|events, _| {
+        events.listen(|event: Event<LongWaitDetected>| async move {
+            tracing::warn!(
+                "Queue {}:{} has a wait of {} seconds",
+                event.connection, event.queue, event.seconds
+            );
+        });
+    })
+```
+
 ## Differences from PHP
 
 - **Workers.** PHP runs each supervisor as its own `horizon:supervisor` process, whose workers run `horizon:work`. Here the supervisors are part of the `horizon` process, which loops them every second, and each worker is a process of your binary running Laravel Rust's `queue:work` with `--sleep`, `--max-jobs` and `--max-time` (under `nice -n` when `nice` is set). A supervisor's `pid` in the dashboard is the master's. `HorizonServiceProvider::spawn_workers_with` replaces how workers start, as `WorkerCommandString::$command` does.
@@ -190,7 +209,7 @@ Every job that completes adds its runtime to its job's and its queue's throughpu
 
 ## Not yet ported (planned for 0.2)
 
-- Long-wait notifications (`LongWaitDetected`, mail/Slack/SMS routes, `waits` is kept in the configuration but not checked yet) and the `Horizon::routeMailNotificationsTo/routeSlackNotificationsTo/routeSmsNotificationsTo` settings.
+- Long-wait notifications: the mail, Slack and SMS notification PHP's `SendNotification` sends for `LongWaitDetected`, and the `Horizon::routeMailNotificationsTo/routeSlackNotificationsTo/routeSmsNotificationsTo` settings. The event itself is dispatched (see [Long waits](#long-waits)).
 - The Batches screen and its API (`/api/batches`), over Laravel Rust's job batches.
 - `horizon:supervisor`, `horizon:work`, `horizon:supervisors`, `horizon:supervisor-status`, `horizon:pause-supervisor`, `horizon:continue-supervisor`, `horizon:forget`, `horizon:purge`, `horizon:timeout`, `horizon:listen`, `horizon:install`, `horizon:publish`, and the Redis command queue they use.
 - The events `MasterSupervisorLooped`, `SupervisorLooped`, `WorkerProcessRestarting`, `UnableToLaunchProcess` and the others in `Laravel\Horizon\Events`, as Laravel Rust events.
