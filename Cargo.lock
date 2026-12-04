@@ -1512,7 +1512,7 @@ dependencies = [
  "indexmap",
  "laravel-rust",
  "libc",
- "rand 0.9.5",
+ "rand 0.10.4",
  "serde",
  "serde_json",
  "tokio",
