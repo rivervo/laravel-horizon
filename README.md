@@ -14,7 +14,7 @@
 - [Tags](#tags)
 - [Metrics](#metrics)
 - [Differences from PHP](#differences-from-php)
-- [Not yet ported (planned for 0.2)](#not-yet-ported-planned-for-02)
+- [Not yet ported (planned for a later release)](#not-yet-ported-planned-for-a-later-release)
 - [License](#license)
 
 ## Installation
@@ -207,7 +207,7 @@ Application::configure()
 - `horizon:terminate` also stores Laravel Rust's `queue:restart` signal, as PHP stores `illuminate:queue:restart`.
 - Laravel Rust has no maintenance mode, so the dashboard has no maintenance banner. Horizon needs Unix: the master is managed with signals, as in PHP.
 
-## Not yet ported (planned for 0.2)
+## Not yet ported (planned for a later release)
 
 - Long-wait notifications: the mail, Slack and SMS notification PHP's `SendNotification` sends for `LongWaitDetected`, and the `Horizon::routeMailNotificationsTo/routeSlackNotificationsTo/routeSmsNotificationsTo` settings. The event itself is dispatched (see [Long waits](#long-waits)).
 - The Batches screen and its API (`/api/batches`), over Laravel Rust's job batches.

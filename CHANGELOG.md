@@ -4,7 +4,12 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
-- `waits` is checked: once a minute, the master supervisor dispatches the new `laravel_horizon::events::LongWaitDetected` event (`connection`, `queue`, `seconds`) for each queue whose wait is over its threshold, 60 seconds by default and never when it's 0, as PHP's `MonitorWaitTimes`. A Redis lock (`monitor:time-to-clear`, 60 seconds) lets one machine check at a time. The mail, Slack and SMS notifications aren't ported yet; listen for the event instead.
+## 0.2.0 — 2026-12-04
+
+- Requires laravel-rust 0.2 (`laravel-rust = "0.2"`). The crate declares no migrations, so nothing else changes for it; see laravel-rust's upgrade guide for the application side (`migrations!` at module level, sticky connections by default).
+- Allow laravel-rust 0.2, thanks @MElkmeshi, #3.
+- `waits` is checked, thanks @MElkmeshi, #2: once a minute, the master supervisor dispatches the new `laravel_horizon::events::LongWaitDetected` event (`connection`, `queue`, `seconds`) for each queue whose wait is over its threshold, 60 seconds by default and never when it's 0, as PHP's `MonitorWaitTimes`. A Redis lock (`monitor:time-to-clear`, 60 seconds) lets one machine check at a time. The mail, Slack and SMS notifications aren't ported yet; listen for the event instead.
+- Dependencies: `rand` 0.9 -> 0.10 (#1).
 
 ## 0.1.3 — 2026-12-02
 
