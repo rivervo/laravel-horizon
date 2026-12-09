@@ -106,9 +106,14 @@ Each supervisor runs worker processes: your application's own binary running `qu
 As in PHP, the dashboard opens only in the `local` environment until you say who may open it, `Horizon::auth()`:
 
 ```rust,ignore
+use axum::extract::FromRequestParts;
+
 HorizonServiceProvider::new().auth(|request| {
     Box::pin(async move {
-        let Ok(auth) = laravel::auth::Auth::<User>::of(request).await else { return false };
+        let (mut parts, ()) = http::Request::new(()).into_parts();
+        parts.headers = request.headers.clone();
+        parts.extensions = request.extensions.clone();
+        let Ok(auth) = laravel::auth::Auth::<User>::from_request_parts(&mut parts, &()).await else { return false };
         auth.user().await.ok().flatten().is_some_and(|user| user.email == "taylor@laravel.com")
     })
 })
