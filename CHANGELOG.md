@@ -4,6 +4,11 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-09
+
+- Requires laravel-rust 0.3 (`laravel-rust = "0.3"`; unified database API without sqlx, CSRF mismatches answered with 403). Horizon keeps everything in Redis and uses no database or CSRF API, so its own code doesn't change.
+- Support laravel-rust 0.3, thanks @MElkmeshi, #4: the README's `Horizon::auth()` example builds `Auth` through its public `FromRequestParts` extractor, since laravel-rust 0.3 made `Auth::of` crate-private.
+
 ## 0.2.0 — 2026-12-04
 
 - Requires laravel-rust 0.2 (`laravel-rust = "0.2"`). The crate declares no migrations, so nothing else changes for it; see laravel-rust's upgrade guide for the application side (`migrations!` at module level, sticky connections by default).
