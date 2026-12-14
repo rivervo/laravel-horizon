@@ -1,0 +1,19 @@
+{
+  "ports": "laravel/horizon",
+  "parity": "partial",
+  "missing": [
+    "Long-wait notifications by mail, Slack and SMS (routeMail/Slack/SmsNotificationsTo)",
+    "Batches screen and its API",
+    "Separate horizon:supervisor and horizon:work processes",
+    "horizon:supervisors, horizon:supervisor-status, horizon:pause-supervisor and horizon:continue-supervisor commands",
+    "horizon:forget, horizon:purge, horizon:timeout and horizon:listen commands",
+    "horizon:install and horizon:publish commands",
+    "Horizon events (MasterSupervisorLooped, SupervisorLooped, WorkerProcessRestarting, UnableToLaunchProcess and others)",
+    "Automatic tagging of Eloquent models",
+    "Delayed-until time in job details",
+    "Dark mode (Horizon::night())",
+    "proxy_path setting",
+    "Custom master supervisor names (determineNameUsing)",
+    "Redis Cluster hash-tagged prefixes"
+  ]
+}
