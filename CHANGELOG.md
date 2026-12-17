@@ -4,7 +4,10 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
-- Supports laravel-rust 0.4: the requirement is now `>=0.3, <1`. Applications on laravel-rust 0.3 keep working.
+## 0.4.0 — 2026-12-17
+
+- Requires laravel-rust 0.4 (`laravel-rust = "0.4"`). Horizon keeps everything in Redis and uses none of the APIs 0.4 changed, so its code doesn't change. Thanks @MElkmeshi (#8). Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.4.0/docs/upgrade.md).
+- Dependencies: tokio 1.54.2, indexmap 2.15, rand 0.10.5 (lockfile).
 
 ## 0.3.0 — 2026-12-09
 
