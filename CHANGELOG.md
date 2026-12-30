@@ -6,7 +6,7 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## 0.6.0 — 2026-12-30
 
-- Requires laravel-rust 0.7 (`laravel-rust = "0.7"`). There is no 0.6 release of this crate; it moves straight from laravel-rust 0.5 to 0.7. Horizon keeps everything in Redis and uses none of the APIs 0.6 and 0.7 changed (the new plural rules for default table names, `isolated_for`, `RelationAggregate`, the new config fields, `token_can` and `two_factor` on `Authenticatable`, `App::asset_url`), so its code doesn't change. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.7.0/docs/upgrade.md).
+- Requires laravel-rust 0.7 (`laravel-rust = "0.7"`). There is no release of this crate for laravel-rust 0.6; it moves straight from laravel-rust 0.5 to 0.7. Horizon keeps everything in Redis and uses none of the APIs 0.6 and 0.7 changed (the new plural rules for default table names, `isolated_for`, `RelationAggregate`, the new config fields, `token_can` and `two_factor` on `Authenticatable`, `App::asset_url`), so its code doesn't change. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.7.0/docs/upgrade.md).
 - Dependencies: tokio 1.55.1 (lockfile).
 
 ## 0.5.0 — 2026-12-24
